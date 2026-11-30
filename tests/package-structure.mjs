@@ -258,6 +258,28 @@ for (const rule of requiredLinearPrAuditRules) {
 // that the MANDATORY-read reference set grew faster than the trunk shrank, so more aggressive
 // extraction is not automatically cheaper. Revisit by observing which references a real run opens.
 
+// Multica pipeline: the spec is what dev and audit build against, while QA tests the original
+// requirement line by line. These rules keep requirements from being dropped between the two.
+// A fixed AC cap ("3 到 6 条") forces large requirements to be merged and trimmed, and every
+// trimmed item resurfaces as a defect in testing, so the cap must not return.
+const multicaPolicies = {
+	"multica-spec": ["需求追溯表", "必须列出全部 `R` 条目", "逐字照抄", "【评审结论】需拆分", "默认假设·合并前确认", "B1 服务端拒绝"],
+	"multica-dev": ["规格含需求追溯表", "## 交付自检", "一次性数据库", "重跑全部验收标准的测试与交付自检"],
+	"multica-audit": ["**0. 需求追溯。**", "**1a. 文案清单。**", "**1b. 必测基线。**", "再把全部验收标准、文案清单与必测基线重跑一遍"],
+};
+for (const [name, rules] of Object.entries(multicaPolicies)) {
+	const content = await readFile(resolve(root, `skills/${name}/SKILL.md`), "utf8");
+	for (const rule of rules) {
+		if (!carries(content, rule)) throw new Error(`${name} is missing policy: ${rule}`);
+	}
+}
+{
+	const spec = await readFile(resolve(root, "skills/multica-spec/SKILL.md"), "utf8");
+	if (/验收标准\s*3\s*到\s*6\s*条/u.test(spec)) throw new Error("multica-spec must not cap acceptance criteria at 3 to 6");
+	const audit = await readFile(resolve(root, "skills/multica-audit/SKILL.md"), "utf8");
+	if (carries(audit, "复审时只看上一轮的必须修复项")) throw new Error("multica-audit re-review must rerun every criterion, not only the must-fix items");
+}
+
 // Portability and shell-compatibility regressions caught in review.
 for (const path of [...developmentSkills, "feature-trace", "idea-to-spec", "capability-research", "manual-walkthrough", ...multicaSkills, "linear-to-pr", "pr-audit", "linear-pr-audit"]) {
 	const files = [`skills/${path}/SKILL.md`];
