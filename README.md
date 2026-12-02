@@ -19,7 +19,7 @@
 | 帮助中心 | `/help` | 动态查看已安装命令、Skill、通用安全规则和配置提示；不调用模型 |
 | 用量仪表 | 状态栏、`/usage` | 页脚实时显示上下文占用与会话成本；命令输出按模型分组的 token 用量卡片 |
 | Skill 调度 | `/skills`、`invoke_skill` | 交互或由模型按任务加载已发现的 Skill |
-| PRD 生成 | `/skill:generate-prd <功能需求>` | 对一个已明确的功能做自适应多轮访谈，产出含需求清单、Given/When/Then 验收标准、四张表和 ASCII 线框图的 PRD，并派两个独立子 agent 评审范围与可执行性 |
+| PRD 生成 | `/skill:generate-prd "<需求或一句话想法>"` | 把已明确的需求、一句话想法、聊天记录、转述的诉求或既有 spec 写成研发可开工的 PRD：先分诊，模糊输入走「分离问题与方案 → 代码取证 → 例子驱动收敛」；答不上来的不编造，登记进待确认清单并如实标注是否可开工；产出带来源列的需求与业务规则、编号验收标准、四张表和 ASCII 线框图，写完由脚本机械校验，再派两个不知道访谈过程的子 agent 评审 |
 | 功能溯源 | `/skill:feature-trace <描述>` | 在 Web、服务端或 monorepo 中追踪真实代码路径、UI 入口、文案和测试点 |
 | 能力调研 | `/skill:capability-research "<能力或机制>"` | 深度调研一个能力的真实行为与影响它的配置：按维度并行读代码、隔离实例加可控上游桩实测、红队对抗复核后再下结论；产出内部证据报告，按需另出去掉过程与实现细节的对外说明 |
 | 操作手册走查 | `/skill:manual-walkthrough <页面或流程>` | 用 DevEye 或无头 Playwright 在真实运行的控制台逐页走查：锁定标签页、截图前验活、演示数据统一前缀可清理，产出带截图的客户向操作手册、一段由同批截图合成的操作视频与走查发现；项目耦合只收在一份项目档案里 |
@@ -121,6 +121,21 @@ API key 默认也可放在 `~/.config/pi/linear-api-key`，权限应为 `600`。
 ```
 
 Skill 会先探测项目结构，再按真实路由/import/调用关系追踪，不要求项目必须使用特定前后端框架。
+
+### 模糊需求到 PRD
+
+```text
+/skill:generate-prd "客户说导出太慢了，给我优化一下"
+/skill:generate-prd specs/2026-10-13-order-export.md
+node skills/generate-prd/scripts/prd-lint.mjs docs/prd/订单管理/订单管理-订单全量导出-20260105-v1.0.md
+node skills/generate-prd/scripts/prd-lint.mjs <prd.md> --export
+```
+
+输入可以很模糊。Skill 先输出分诊结论（已明确 / 既有 spec / 模糊输入 / 该先探查），模糊输入最多收敛 3 轮，每轮给几个具体例子让你选「要 / 不要 / 以后 / 改成…」。你答不上来、或者该由别人拍板的事不会被编出来：它们进入 PRD 的「待确认清单」，带责任人、期限和是否阻塞开工，frontmatter 的 `ready_for_dev` 如实反映。需求、业务规则、异常与数据规则每行都有来源标签（原话 / 用户确认 / 现状取证 / 行业惯例 / AI 推测），业务数值不允许来自惯例或推测。
+
+`prd-lint.mjs` 机械检查追溯链（每个需求有验收标准、每条验收标准进走查清单）、模糊词、占位符、空单元格、章节编号，以及「可开工」的声明是否与待确认清单一致；`--export` 输出去掉本地留存小节并重排编号的对外正文，不写文件。脚本只查形式，查不出编造——那由来源列和独立评审负责。
+
+只想把想法收敛成 spec、不需要 PRD 的章节结构时用 `idea-to-spec`；它产出的 spec 可以直接作为 `generate-prd` 的输入，已确认的内容不会被重问。
 
 ### 需求收敛
 
@@ -262,7 +277,7 @@ skills/<name>/scripts/              该 Skill 调用的辅助脚本
 | `manual-walkthrough` | `deveye-playbook.md`、`environment.md`、`manual-template.md`、`video.md`、`project-profile.md` |
 | `linear-to-pr` | `worktree-setup.md`、`verification.md`、`pr-output.md`、`recovery.md` |
 | `linear-pr-audit` | `write-safety.md`、`ac-taxonomy.md`、`anti-tautology.md`、`rerun-scope.md`、`report-templates.md` |
-| `generate-prd` | `prd-template.md`、`review-dispatch.md` |
+| `generate-prd` | `vague-intake.md`、`prd-template.md`、`review-dispatch.md` |
 
 ## 开发与审查
 
@@ -279,7 +294,7 @@ pi -e ./extensions/engineering-loop/index.ts
 4. 通用流程放在 Skill；项目专属命令和路径放在目标项目自己的说明中。
 5. 示例使用占位符或中性名称，不把单个项目约定描述为普遍规则。
 
-详见 [贡献与通用化指南](docs/CONTRIBUTING.md)、[迁移清单](docs/MIGRATION.md)、[通用开发 Skills 设计](docs/experience/development-skills.md)、[PR Audit 设计](docs/experience/pr-audit.md)、[Linear 验收审计设计](docs/experience/linear-pr-audit.md)、[需求收敛设计](docs/experience/idea-to-spec.md)、[能力调研设计](docs/experience/capability-research.md)、[Linear → PR 使用经验](docs/experience/linear-to-pr.md) 和 [经验文档](docs/experience/)。
+详见 [贡献与通用化指南](docs/CONTRIBUTING.md)、[迁移清单](docs/MIGRATION.md)、[通用开发 Skills 设计](docs/experience/development-skills.md)、[PR Audit 设计](docs/experience/pr-audit.md)、[Linear 验收审计设计](docs/experience/linear-pr-audit.md)、[需求收敛设计](docs/experience/idea-to-spec.md)、[PRD 生成设计](docs/experience/generate-prd.md)、[能力调研设计](docs/experience/capability-research.md)、[Linear → PR 使用经验](docs/experience/linear-to-pr.md) 和 [经验文档](docs/experience/)。
 
 ## 安全边界
 

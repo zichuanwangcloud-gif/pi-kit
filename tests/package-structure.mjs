@@ -33,6 +33,8 @@ const required = [
 	"extensions/engineering-loop/utils.ts",
 	"skills/feature-trace/SKILL.md",
 	"skills/idea-to-spec/SKILL.md",
+	"skills/generate-prd/SKILL.md",
+	"skills/generate-prd/scripts/prd-lint.mjs",
 	"skills/capability-research/SKILL.md",
 	"skills/manual-walkthrough/SKILL.md",
 	"skills/manual-walkthrough/references/project-profile.md",
@@ -50,6 +52,7 @@ const required = [
 	"docs/experience/linear-pr-audit.md",
 	"docs/experience/development-skills.md",
 	"docs/experience/idea-to-spec.md",
+	"docs/experience/generate-prd.md",
 	"docs/experience/capability-research.md",
 ];
 
@@ -161,6 +164,38 @@ for (const rule of requiredIdeaToSpecRules) {
 }
 if (/(?:linear|jira)[^\n]{0,40}(?:mutation|issueCreate|commentCreate)/i.test(ideaToSpecSkill)) {
 	throw new Error("idea-to-spec must not call any tracker write API");
+}
+
+// generate-prd takes vague input all the way to a PRD. These phrases are what stop it from
+// papering over the gaps: drop one and it can invent values to look complete, claim a PRD is
+// ready for dev over an unanswered question, or turn the independent review into a self-check.
+const generatePrdSkill = await readFile(resolve(root, "skills/generate-prd/SKILL.md"), "utf8");
+const requiredGeneratePrdRules = [
+	"输入模糊不是拒绝的理由",
+	"具体值只能来自问到的或查到的",
+	"留待确认是正确答案，编一个数是错误答案",
+	"不得因缺少某项能力而停住",
+	"不用猜测补位，也不继续追问",
+	"不得为了过校验而编内容",
+	"偏好不是拍板",
+	"猜测不写成定论",
+	"需求写结果，不写实现方式",
+	"改动前线框图只能照着前端代码或截图画",
+	"不得转述访谈过程，不得解释设计理由",
+	"目标文件已存在时停下询问，不覆盖",
+	"不写任何任务系统",
+	"scripts/prd-lint.mjs",
+];
+for (const rule of requiredGeneratePrdRules) {
+	if (!carries(generatePrdSkill, rule)) throw new Error(`generate-prd is missing policy: ${rule}`);
+}
+// The old entry gate turned vague ideas away, which is the exact input this skill is used for.
+if (/想法还模糊[^\n]{0,40}(?:停下|再回来)/u.test(generatePrdSkill)) {
+	throw new Error("generate-prd must not turn vague input away; triage it in Step 0");
+}
+const generatePrdReview = await readFile(resolve(root, "skills/generate-prd/references/review-dispatch.md"), "utf8");
+for (const rule of ["出处锚点只有两处，都是逐字记录", "判「假确认」", "不得换一个标签了事", "不得写成「用户已接受」", "重跑上限 1 次"]) {
+	if (!carries(generatePrdReview, rule)) throw new Error(`generate-prd review-dispatch is missing policy: ${rule}`);
 }
 
 // capability-research writes research artifacts and runs live experiments. These phrases are its
@@ -281,7 +316,7 @@ for (const [name, rules] of Object.entries(multicaPolicies)) {
 }
 
 // Portability and shell-compatibility regressions caught in review.
-for (const path of [...developmentSkills, "feature-trace", "idea-to-spec", "capability-research", "manual-walkthrough", ...multicaSkills, "linear-to-pr", "pr-audit", "linear-pr-audit"]) {
+for (const path of [...developmentSkills, "feature-trace", "idea-to-spec", "generate-prd", "capability-research", "manual-walkthrough", ...multicaSkills, "linear-to-pr", "pr-audit", "linear-pr-audit"]) {
 	const files = [`skills/${path}/SKILL.md`];
 	for (const file of files) {
 		const content = await readFile(resolve(root, file), "utf8");
